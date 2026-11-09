@@ -88,8 +88,149 @@ public class SummarizeResults implements PlugIn {
         summaryTable.show("Summary of "+titleOri);
     }
 
-    public static void summarize(ResultsTable summaryTable, ResultsTable rt, int experimentNameColumn){
+    private static String getSpotMethod(String heading) {
+        int start = heading.indexOf("Spot(");
+        if (start < 0) return null;
+        int end = heading.indexOf(")", start + 5);
+        if (end < 0) return null;
+        return heading.substring(start + 5, end);
+    }
 
+    private static boolean isSpotCount(String heading) {
+        return getSpotMethod(heading) != null && heading.endsWith("nr. spots");
+    }
+
+    private static boolean isSpotColumn(String heading) {
+        return getSpotMethod(heading) != null;
+    }
+
+    private static String getSpotKey(String heading) {
+        int start = heading.indexOf("Spot(");
+        if (start < 0) return null;
+        int end = heading.indexOf(")", start + 5);
+        if (end < 0) return null;
+        return heading.substring(0, end + 1);
+    }
+
+    private static boolean isSpotParameter(String heading) {
+        if (!isSpotColumn(heading)) return false;
+        return heading.endsWith(" model") || heading.endsWith(" probathr") || heading.endsWith(" prominence");
+    }
+
+    private static int getSpotCountColumn(ResultsTable rt, String heading) {
+        String key = getSpotKey(heading);
+        if (key == null) return -1;
+        for (int i = 0; i <= rt.getLastColumn(); i++) {
+            String candidate = rt.getColumnHeading(i);
+            if (isSpotCount(candidate) && key.equals(getSpotKey(candidate))) return i;
+        }
+        return -1;
+    }
+
+    private static Map<String, SummaryData> aggregateTable(ResultsTable rt, int experimentNameColumn, ArrayList<String> names) {
+        Map<String, SummaryData> summaryMap = new HashMap<>();
+        if (rt == null || rt.getCounter() == 0) return summaryMap;
+        int columnCount = rt.getLastColumn() + 1;
+        for (int row = 0; row < rt.getCounter(); row++) {
+            String experimentName = rt.getStringValue(experimentNameColumn, row);
+            if (experimentName == null || experimentName.isEmpty() || experimentName.equals("0")) continue;
+            SummaryData data = summaryMap.get(experimentName);
+            if (data == null) {
+                data = new SummaryData(columnCount);
+                summaryMap.put(experimentName, data);
+                if (!names.contains(experimentName)) names.add(experimentName);
+            }
+            for (int column = 0; column < columnCount; column++) {
+                if (column == experimentNameColumn) continue;
+                String heading = rt.getColumnHeading(column);
+                if (heading == null) continue;
+                if (heading.equals("Cell ID") || heading.equals("Nucleus ID")) {
+                    data.sums[column]++;
+                    continue;
+                }
+                if (isSpotParameter(heading)) {
+                    String textValue = rt.getStringValue(column, row);
+                    double numericValue = rt.getValue(column, row);
+                    if (!Double.isNaN(numericValue)) {
+                        data.numericParameters.putIfAbsent(heading, numericValue);
+                    } else if (textValue != null && !textValue.isEmpty() && !textValue.equalsIgnoreCase("NaN")) {
+                        data.textValues.putIfAbsent(heading, textValue);
+                    }
+                    continue;
+                }
+                double value = rt.getValue(column, row);
+                if (!Double.isNaN(value)) data.sums[column] += value;
+            }
+            for (int column = 0; column < columnCount; column++) {
+                String heading = rt.getColumnHeading(column);
+                if (heading == null || !isSpotCount(heading)) continue;
+                double spotCount = rt.getValue(column, row);
+                if (!Double.isNaN(spotCount) && spotCount > 0) {
+                    String spotKey = getSpotKey(heading);
+                    data.positiveCounts.put(spotKey, data.positiveCounts.getOrDefault(spotKey, 0) + 1);
+                }
+            }
+        }
+        return summaryMap;
+    }
+
+    private static void writeSummary(ResultsTable summaryTable, ResultsTable rt, int experimentNameColumn, String experimentName, SummaryData data, boolean onlyPositiveSpot) {
+        int idColumn = rt.getColumnIndex("Cell ID");
+        String objectName = "Cell";
+        if (idColumn < 0) {
+            idColumn = rt.getColumnIndex("Nucleus ID");
+            objectName = "Nuclei";
+        }
+        if (idColumn < 0) return;
+        double objectCount = data.sums[idColumn];
+        summaryTable.addValue(objectName+" nr.", objectCount);
+        for (int column = 0; column <= rt.getLastColumn(); column++) {
+            if (column == experimentNameColumn || column == idColumn) continue;
+            String heading = rt.getColumnHeading(column);
+            if (heading == null) continue;
+            if (isSpotParameter(heading)) {
+                if (data.textValues.containsKey(heading)) summaryTable.addValue(heading, data.textValues.get(heading));
+                else if (data.numericParameters.containsKey(heading)) summaryTable.addValue(heading, data.numericParameters.get(heading));
+                continue;
+            }
+            String spotKey = getSpotKey(heading);
+            if (spotKey != null && onlyPositiveSpot) {
+                int positiveCount = data.positiveCounts.getOrDefault(spotKey, 0);
+                if (isSpotCount(heading)) {
+                    double value = positiveCount > 0 ? data.sums[column] / positiveCount : 0;
+                    summaryTable.addValue(heading, value);
+                    summaryTable.addValue(spotKey+" positive "+objectName.toLowerCase()+" nr.", positiveCount);
+                } else {
+                    double value = positiveCount > 0 ? data.sums[column] / positiveCount : 0;
+                    summaryTable.addValue(heading, value);
+                }
+            } else {
+                double value = objectCount > 0 ? data.sums[column] / objectCount : 0;
+                summaryTable.addValue(heading, value);
+                if (onlyPositiveSpot && isSpotCount(heading)) summaryTable.addValue(spotKey+" positive "+objectName.toLowerCase()+" nr.", data.positiveCounts.getOrDefault(spotKey, 0));
+            }
+        }
+    }
+
+    public static void summarize(ResultsTable summaryTable, ResultsTable nucleiResultTable, int experimentNameColumn1, ResultsTable cellResultsTable, int experimentNameColumn2, boolean onlyPositiveSpot) {
+        IJ.log("Unified summary - onlyPositiveSpot="+onlyPositiveSpot);
+        ArrayList<String> names = new ArrayList<>();
+        Map<String, SummaryData> nucleiSummary = aggregateTable(nucleiResultTable, experimentNameColumn1, names);
+        Map<String, SummaryData> cellSummary = aggregateTable(cellResultsTable, experimentNameColumn2, names);
+        for (String name : names) {
+            SummaryData nucleiData = nucleiSummary.get(name);
+            SummaryData cellData = cellSummary.get(name);
+            if (nucleiData == null && cellData == null) continue;
+            summaryTable.incrementCounter();
+            if (nucleiResultTable != null && nucleiData != null) summaryTable.addValue(nucleiResultTable.getColumnHeading(experimentNameColumn1), name);
+            else if (cellResultsTable != null && cellData != null) summaryTable.addValue(cellResultsTable.getColumnHeading(experimentNameColumn2), name);
+            if (nucleiResultTable != null && nucleiData != null) writeSummary(summaryTable, nucleiResultTable, experimentNameColumn1, name, nucleiData, onlyPositiveSpot);
+            if (cellResultsTable != null && cellData != null) writeSummary(summaryTable, cellResultsTable, experimentNameColumn2, name, cellData, onlyPositiveSpot);
+        }
+    }
+
+    public static void summarize(ResultsTable summaryTable, ResultsTable rt, int experimentNameColumn){
+        IJ.log("SUMMARIZE VERSION 1");
         // Create a map to store the summary
         Map<String, double[]> summaryMap = new HashMap<>();
         Map<String, double[]> summaryPoints = new HashMap<>();
@@ -107,7 +248,8 @@ public class SummarizeResults implements PlugIn {
                 if(rt.getColumnHeading(j).equals("Cell ID")||rt.getColumnHeading(j).equals("Nucleus ID")){
                     values[j]=1;
                 }else {
-                    values[j] = rt.getValue(j, i);
+                    double val = rt.getValue(j, i);
+                    values[j] = Double.isNaN(val) ? 0 : val;
                 }
 
             }
@@ -150,10 +292,10 @@ public class SummarizeResults implements PlugIn {
 
 
 
-
-        public static void summarize(ResultsTable summaryTable, ResultsTable nucleiResultTable, int experimentNameColumn1, ResultsTable cellResultsTable, int experimentNameColumn2,boolean onlyPositiveSpot) {
+    /*public static void summarize(ResultsTable summaryTable, ResultsTable nucleiResultTable, int experimentNameColumn1, ResultsTable cellResultsTable, int experimentNameColumn2,boolean onlyPositiveSpot) {
             // Create a map to store the summary
             IJ.log("summary only positives spot:"+onlyPositiveSpot);
+            IJ.log("SUMMARIZE VERSION 2 - onlyPositiveSpot="+onlyPositiveSpot);
             Map<String, double[]> summaryMap1 = new HashMap<>();
             Map<String, double[]> summaryMap2 = new HashMap<>();
             int columnCount1 = nucleiResultTable.getLastColumn() + 1;
@@ -177,12 +319,12 @@ public class SummarizeResults implements PlugIn {
                         } else if (nucleiResultTable.getColumnHeading(j).endsWith("maxima nr. spots")) {
                             double val = nucleiResultTable.getValue(j, i);
                             if (val > 0) values[columnCount1]++;
-                            values[j] = val;
+                            values[j] = Double.isNaN(val) ? 0 :val;
                             maxima = true;
                         } else if (nucleiResultTable.getColumnHeading(j).endsWith("threshold nr. spots")) {
                             double val = nucleiResultTable.getValue(j, i);
                             if (val > 0) values[columnCount1 + 1]++;
-                            values[j] = val;
+                            values[j] = Double.isNaN(val) ? 0 :val;
                             thresh = true;
                         } else {
                             double val = nucleiResultTable.getValue(j, i);
@@ -199,7 +341,7 @@ public class SummarizeResults implements PlugIn {
                     if (summaryMap1.containsKey(experimentName)) {
                         double[] existingValues = summaryMap1.get(experimentName);
                         for (int j = 0; j < values.length; j++) {
-                            existingValues[j] += values[j];
+                            if(!Double.isNaN(values[j])) existingValues[j] += values[j];
                         }
                     } else {
                         summaryMap1.put(experimentName, values.clone());
@@ -223,11 +365,11 @@ public class SummarizeResults implements PlugIn {
                         } else if (cellResultsTable.getColumnHeading(j).startsWith("Cell") && cellResultsTable.getColumnHeading(j).endsWith("maxima nr. spots")) {
                             double val = cellResultsTable.getValue(j, i);
                             if (val > 0) values[columnCount2]++;
-                            values[j] = val;
+                            values[j] = Double.isNaN(val) ? 0 :val;
                         } else if (cellResultsTable.getColumnHeading(j).startsWith("Cell") && cellResultsTable.getColumnHeading(j).endsWith("threshold nr. spots")) {
                             double val = cellResultsTable.getValue(j, i);
                             if (val > 0) values[columnCount2 + 1]++;
-                            values[j] = val;
+                            values[j] = Double.isNaN(val) ? 0 :val;
                         } else {
                             double val = cellResultsTable.getValue(j, i);
                             if (Double.isNaN(val)) {
@@ -336,4 +478,14 @@ public class SummarizeResults implements PlugIn {
                 }
             }
         }
+*/
+    private static class SummaryData {
+        double[] sums;
+        Map<String, Integer> positiveCounts = new HashMap<>();
+        Map<String, String> textValues = new HashMap<>();
+        Map<String, Double> numericParameters = new HashMap<>();
+        SummaryData(int columnCount) {
+            sums = new double[columnCount];
+        }
     }
+}

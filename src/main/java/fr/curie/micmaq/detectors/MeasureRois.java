@@ -63,6 +63,7 @@ public class MeasureRois {
         }
         int numberOfObject = cells!=null ? cells.getNumberOfCells() : nuclei.getNumberOfNuclei();
         IJ.log("(cell"+((nuclei!=null)?"/nuclei":"")+")number of objects: "+numberOfObject);
+
         for (int cellID = 0; cellID < numberOfObject; cellID++) {
                 finalResultsCellSpot.addValue("Name experiment", experimentName);
                 finalResultsCellSpot.addValue("Cell ID", "" + (cellID + 1));
@@ -70,22 +71,22 @@ public class MeasureRois {
                 if (cells!=null){
                     Objects3DIntPopulation roi3Ds=cells.getRoi3D();
                     if(roi3Ds!=null) {
-                        IJ.log("cell measure3D");
+                        //IJ.log("cell measure3D");
                         measure3D(cellID, finalResultsCellSpot, roi3Ds.getObjects3DInt().get(cellID), CELL, calibration);
                     }else {
-                        IJ.log("cell measure2D");
+                        //IJ.log("cell measure2D");
                         Roi[] roiscell = cells.getRoiArray();
                         measure(cellID, finalResultsCellSpot, roiscell[cellID], CELL, calibration);
                     }
                 }else if (nuclei!=null){
                     Objects3DIntPopulation roi3Ds=nuclei.getRoi3D();
                     if(roi3Ds!=null){
-                        IJ.log("nuclei measure3D");
+                        //IJ.log("nuclei measure3D");
                         if(roi3Ds.getObjects3DInt().size()>cellID) {
                             measure3D(cellID, finalResultsCellSpot, roi3Ds.getObjects3DInt().get(cellID), NUCLEI, calibration);
                         }
                     }else {
-                        IJ.log("nuclei measure2D");
+                        //IJ.log("nuclei measure2D");
                         Roi[] rois = nuclei.getRoiArray();
                         measure(cellID, finalResultsCellSpot, rois[cellID], NUCLEI, calibration);
                     }
@@ -403,9 +404,9 @@ public class MeasureRois {
         SummarizeResults.summarize(summaryTable,Table,0);
     }
 
-    public void summary(ResultsTable summaryTable, ResultsTable table1, ResultsTable table2, String experimentName,boolean onlyPositive4spots){
-        System.out.println("summary "+experimentName);
-        SummarizeResults.summarize(summaryTable,table1, 0, table2,0,onlyPositive4spots);
+    public void summary(ResultsTable summaryTable, ResultsTable nucleiResultsTable, ResultsTable cellResultsTable, String experimentName, boolean onlyPositive4Spots) {
+        System.out.println("summary "+experimentName+" onlyPositive4spots "+onlyPositive4Spots);
+        SummarizeResults.summarize(summaryTable, nucleiResultsTable, 0, cellResultsTable, 0, onlyPositive4Spots);
     }
 
     public void setResultsAndRename(ResultsTable rawMeasures, ResultsTable customMeasures,  String preNameColumn, MeasureCalibration calib) {

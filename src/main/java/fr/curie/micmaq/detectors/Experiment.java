@@ -180,9 +180,10 @@ public class Experiment {
         if(cell!=null) cell.saveAll(cell.getAnalysisType());
         //perform summary
         if(summary!=null) {
-            if(finalResultsNuclei!=null && finalResultsCellSpot!=null) measureRois.summary(summary,finalResultsNuclei, finalResultsCellSpot,experimentName, onlyPositive4Spots);
-            else if(finalResultsNuclei!=null) measureRois.summary(summary,finalResultsNuclei,experimentName);
-            else if(finalResultsCellSpot!=null) measureRois.summary(summary,finalResultsCellSpot,experimentName);
+            measureRois.summary(summary,finalResultsNuclei, finalResultsCellSpot,experimentName, onlyPositive4Spots);
+            //if(finalResultsNuclei!=null && finalResultsCellSpot!=null) measureRois.summary(summary,finalResultsNuclei, finalResultsCellSpot,experimentName, onlyPositive4Spots);
+            //else if(finalResultsNuclei!=null) measureRois.summary(summary,finalResultsNuclei,experimentName);
+            //else if(finalResultsCellSpot!=null) measureRois.summary(summary,finalResultsCellSpot,experimentName);
         }
         //set the correct rois in the Roi manager
         if(cytoDetector!=null) {
