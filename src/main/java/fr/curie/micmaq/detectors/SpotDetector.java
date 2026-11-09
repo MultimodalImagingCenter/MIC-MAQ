@@ -292,7 +292,7 @@ public class SpotDetector {
         this.saveImage = saveImage;
         this.saveRois = saveRois;
         this.savePreprocessedImage = savePreprocessedImage;
-        System.out.println("saveImage: "+saveImage+" saveRois: "+saveRois+" savePreprocessedImage: "+savePreprocessedImage);
+        IJ.log("spotdetector setsaving : saveImage: "+saveImage+" saveRois: "+saveRois+" savePreprocessedImage: "+savePreprocessedImage);
     }
 
     /**
@@ -854,11 +854,28 @@ public class SpotDetector {
         if (spotByFindMaxima) prepareFindMaxima(preprocessed, preview);
         if (spotBySpotiflow) prepareSpotiflow(preprocessed, preview);
         if(!preview) saveAllDetectedSpotRois(preprocessed.getNSlices() > 1);
-
+        //IJ.log("spotdetector ######## debug saveprocessed="+savePreprocessedImage);
+        //IJ.log("save image"+saveImage);
         if (!preview && resultsDirectory != null && savePreprocessedImage) {
             IJ.log("savePreprocessedImage " + savePreprocessedImage + " " + imageToMeasure.getNSlices() + " slices");
             //IJ.saveAsTiff(imageToMeasure, resultsDirectory + "/Images/preprocessed/" + image.getTitle() + spotName + "_quantif_preprocessed.tif");
             IJ.saveAsTiff(preprocessed,resultsDirectory + "/Images/preprocessed/" + image.getTitle() + spotName + "_preprocessed.tif");
+        }
+        if (resultsDirectory != null && saveImage && savePreprocessedImage) {
+            if(findMaximaMask!=null) {
+                String folder = thresholdIP.getNSlices() > 1 ? "/Images/Spot" + spotName + "/maxima3D/" : "/Images/Spot" + spotName + "/maxima/";
+                /*if (IJ.saveAsTiff(findMaximaMask, resultsDirectory + folder + thresholdIP.getTitle())) {
+                    IJ.log("The spot threshold mask " + thresholdIP.getTitle() + " was saved in " + resultsDirectory + folder);
+                } else {
+                    IJ.log("The spot threshold mask " + thresholdIP.getTitle() + " could not be saved in " + resultsDirectory + folder);
+                }*/
+                preprocessed.setRoi(findMaximaMask.getRoi());
+                if (IJ.saveAsTiff(preprocessed, resultsDirectory + folder + thresholdIP.getTitle())) {
+                    IJ.log("The spot threshold mask " + preprocessed.getTitle() + " was saved in " + resultsDirectory + folder);
+                } else {
+                    IJ.log("The spot threshold mask " + preprocessed.getTitle() + " could not be saved in " + resultsDirectory + folder);
+                }
+            }
         }
 
         return true;
@@ -888,6 +905,10 @@ public class SpotDetector {
             if(!tmp.exists()) tmp.mkdirs();
             if(spotByThreshold){
                 tmp = new File(resultsDirectory + "/Images/Spot" + spotName + "/" + (stack ? "thresholding3D" : "thresholding") + "/");
+                if(!tmp.exists()) tmp.mkdirs();
+            }
+            if(spotByFindMaxima){
+                tmp = new File(resultsDirectory + "/Images/Spot" + spotName + "/" + (stack ? "maxima3D" : "maxima") + "/");
                 if(!tmp.exists()) tmp.mkdirs();
             }
         }

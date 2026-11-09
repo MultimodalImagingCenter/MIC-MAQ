@@ -69,6 +69,7 @@ public class SpotsParametersGUI {
     private JSpinner maxima3DRadiusXYSpinner;
     private JSpinner maxima3DRadiusZSpinner;
     private JPanel maxima3DPanel;
+    //private JCheckBox savePreprocessedImageCheckBox;
     String[] spotiflowModelOptions3D = {"synth_3d", "smfish_3d", "own_model"};
     String[] spotiflowModelOptions2D = {"general", "hybiss", "synth_complex", "fluo_live", "own_model"};
 
@@ -399,6 +400,12 @@ public class SpotsParametersGUI {
         spotiflowPanel.setEnabled(enabled);
         spotiflowModelComboBox.setEnabled(enabled);
         spotiflowThresholdSpinner1.setEnabled(enabled);
+        spotiflowScaleSpinner.setEnabled(enabled);
+        spotiflowMinDistSpinner1.setEnabled(enabled);
+        spotiflowSubPixRadiusSpinner1.setEnabled(enabled);
+        spotiflowPathTextField.setEnabled(enabled);
+        liveSpotiflowButton.setEnabled(enabled);
+        showHideCheckBox1.setEnabled(enabled);
     }
 
     public MeasureValue getMeasure() {
@@ -446,6 +453,8 @@ public class SpotsParametersGUI {
             if ((int) spotiflowSubPixRadiusSpinner1.getValue() > 0)
                 measureValue.setSpotiflowSubpixRadius((Integer) spotiflowSubPixRadiusSpinner1.getValue());
         }
+        //measureValue.setSavePreprocessed(savePreprocessedImageCheckBox.isSelected());
+        //IJ.log("####### spotsParametersGUI getMeasure : measureValue.setSavePreprocessed " + measureValue.isSavePreprocessed());
         setPreferences();
         return measureValue;
     }

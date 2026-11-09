@@ -271,6 +271,7 @@ public class ExperimentSettings {
                         }else {
                             tmp.setSpotByFindMaxima(measureValue.getMaximaProminence(), preview);
                         }
+                        //IJ.log("############### exp settings getSpotDetector: spot by find maxima should call setsaving true,true, "+measureValue.isSavePreprocessed() );
                         tmp.setSaving(true,true, measureValue.isSavePreprocessed());
                     }
 
