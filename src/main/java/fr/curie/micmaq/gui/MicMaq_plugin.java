@@ -326,7 +326,7 @@ public class MicMaq_plugin extends JFrame implements PlugIn {
             @Override
             public void actionPerformed(ActionEvent e) {
                 GenericDialog gd = new GenericDialog("Spotiflow environment");
-                gd.addDirectoryField("Cellpose3 conda_environment_path", Prefs.get("micmaq.spotiflow.envdir", "C:/Users/miniconda3/envs/spotiflow"), 80);
+                gd.addDirectoryField("spotiflow conda_environment_path", Prefs.get("micmaq.spotiflow.envdir", "C:/Users/miniconda3/envs/spotiflow"), 80);
 
                 gd.showDialog();
 
@@ -468,7 +468,7 @@ public class MicMaq_plugin extends JFrame implements PlugIn {
                 provider.setNucleiChannel(i + 1);
                 if (nucleiParam == null) {
                     nucleiParam = new SegmentationParametersGUI(provider, SegmentationParametersGUI.NUCLEI);
-                    nucleiParam.setIs3Dprocessing(computeIn3DCheckBox.isSelected());
+                    nucleiParam.setIs3Dprocessing(computeIn3DCheckBox.isSelected() && computeIn3DCheckBox.isEnabled());
                     activePanel = i;
                 }
                 count++;
@@ -479,7 +479,7 @@ public class MicMaq_plugin extends JFrame implements PlugIn {
                 if (cellParam == null) {
                     cellParam = new SegmentationParametersGUI(provider,
                             (countN > 0) ? SegmentationParametersGUI.CELL_CYTO : SegmentationParametersGUI.CELLS);
-                    cellParam.setIs3Dprocessing(computeIn3DCheckBox.isSelected());
+                    cellParam.setIs3Dprocessing(computeIn3DCheckBox.isSelected() && computeIn3DCheckBox.isEnabled());
                     activePanel = i;
                 }
                 count++;
@@ -522,11 +522,12 @@ public class MicMaq_plugin extends JFrame implements PlugIn {
 
         if (quantifPanel == null) {
             quantifPanel = new QuantificationParametersGUI(provider);
-            quantifPanel.setIs3Dprocessing(computeIn3DCheckBox.isSelected());
+            quantifPanel.setIs3Dprocessing(computeIn3DCheckBox.isSelected() && computeIn3DCheckBox.isEnabled());
         } else {
 
             provider.setChannelsUserName(names);
             quantifPanel.updateComboCheckbox();
+            quantifPanel.setIs3Dprocessing(computeIn3DCheckBox.isSelected() && computeIn3DCheckBox.isEnabled());
         }
         updateTabsPanel();
         if (autoSelectPanel && activePanel >= 0) {
@@ -763,6 +764,7 @@ public class MicMaq_plugin extends JFrame implements PlugIn {
         //channelsDisplay.setPreferredSize(new Dimension(channelsDisplay.getComponent(0).getWidth(), channelsDisplay.getComponent(0).getHeight() * correctNbChannels));
         channelScroll.setPreferredSize(new Dimension(channelsDisplay.getComponent(0).getWidth(), 600));
         quantifPanel = new QuantificationParametersGUI(provider);
+        quantifPanel.setIs3Dprocessing(computeIn3DCheckBox.isSelected() && computeIn3DCheckBox.isEnabled());
         if (!resized) {
             pack();
             resized = false;
@@ -1612,11 +1614,13 @@ public class MicMaq_plugin extends JFrame implements PlugIn {
     }
 
     public void updateGUIfor3D() {
-        if (nucleiParam != null) nucleiParam.setIs3Dprocessing(computeIn3DCheckBox.isSelected());
-        if (cellParam != null) cellParam.setIs3Dprocessing(computeIn3DCheckBox.isSelected());
-        quantifPanel.setIs3Dprocessing(computeIn3DCheckBox.isSelected());
+        if (nucleiParam != null)
+            nucleiParam.setIs3Dprocessing(computeIn3DCheckBox.isSelected() && computeIn3DCheckBox.isEnabled());
+        if (cellParam != null)
+            cellParam.setIs3Dprocessing(computeIn3DCheckBox.isSelected() && computeIn3DCheckBox.isEnabled());
+        quantifPanel.setIs3Dprocessing(computeIn3DCheckBox.isSelected() && computeIn3DCheckBox.isEnabled());
         if (spotPanels != null) for (SpotsParametersGUI sp : spotPanels)
-            if (sp != null) sp.setIs3Dprocessing(computeIn3DCheckBox.isSelected());
+            if (sp != null) sp.setIs3Dprocessing(computeIn3DCheckBox.isSelected() && computeIn3DCheckBox.isEnabled());
 
         pack();
     }
