@@ -198,26 +198,25 @@ public class FieldOfViewProvider {
         ArrayList<MeasureCalibration> differentNumberOfCalibration = new ArrayList<>();
         for (FieldOfView fov : fields) {
             double calib = fov.getPixelSize(1);
+            double calibZ = fov.getPixelDepth(1);
             if (calib > 0) {
+                if (!(calibZ > 0)) calibZ = 1;
                 boolean found = false;
-                for (MeasureCalibration i : differentNumberOfCalibration) found = (i.getPixelLength() == calib);
-                if (!found)
-                    differentNumberOfCalibration.add(new MeasureCalibration("From image ", "" + calib, fov.getCalibrationUnit(1)));
+                for (MeasureCalibration i : differentNumberOfCalibration) {
+                    if (i.getPixelLength() == calib && i.getPixelsZ() == calibZ) {
+                        found = true;
+                        break;
+                    }
+                }
+                if (!found) differentNumberOfCalibration.add(new MeasureCalibration("From image ", "" + calib, "" + calibZ, fov.getCalibrationUnit(1)));
             }
         }
         if (differentNumberOfCalibration.size() > 1) IJ.log("different number of calibrations found between images");
-        for (int chan = 0; chan < differentNumberOfCalibration.size(); chan++) {
-            MeasureCalibration calib = differentNumberOfCalibration.get(chan);
-            IJ.log("number of calibrations:" + calib);
+        for (MeasureCalibration calib : differentNumberOfCalibration) {
             int count = 0;
-            for (FieldOfView set : fields) {
-                if (set.getPixelSize(1) == calib.getPixelLength()) count++;
-            }
-            ArrayList<Integer> nbImgsPerCalib = new ArrayList<>();
-            nbImgsPerCalib.add(count);
-            IJ.log(differentNumberOfCalibration.get(chan) + " calibrations for " + count + " images");
+            for (FieldOfView set : fields) if (set.getPixelSize(1) == calib.getPixelLength() && set.getPixelDepth(1) == calib.getPixelsZ()) count++;
+            IJ.log(calib + " calibrations for " + count + " images");
         }
-
         return differentNumberOfCalibration;
     }
 

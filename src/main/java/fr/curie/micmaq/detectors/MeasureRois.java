@@ -258,7 +258,7 @@ public class MeasureRois {
     public void measure3DCell(int cellID, ResultsTable resultsTableFinal, Object3DInt measureRoi3D, String type, MeasureCalibration calib){
         //IJ.log("measure3D "+type);
         //IJ.log(measureRoi3D.getName());
-        measureRoi3D.setVoxelSizeXY(calib.getPixelArea());
+        measureRoi3D.setVoxelSizeXY(calib.getPixelLength());
         measureRoi3D.setVoxelSizeZ(calib.getPixelsZ());
         measureRoi3D.setUnit(calib.getUnit());
         int measures=cells.getMeasurements();
@@ -280,7 +280,7 @@ public class MeasureRois {
     public void measure3DNuclei(int cellID, ResultsTable resultsTableFinal, Object3DInt measureRoi3D, String type, MeasureCalibration calib){
         //IJ.log("measure3D "+type);
         //IJ.log(measureRoi3D.getName());
-        measureRoi3D.setVoxelSizeXY(calib.getPixelArea());
+        measureRoi3D.setVoxelSizeXY(calib.getPixelLength());
         measureRoi3D.setVoxelSizeZ(calib.getPixelsZ());
         measureRoi3D.setUnit(calib.getUnit());
         int measures=nuclei.getMeasurements();

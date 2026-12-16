@@ -31,10 +31,7 @@ import mcib_plugins.Manager3D.Rois3D;
 
 import java.awt.*;
 import java.io.File;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.HashMap;
-import java.util.TreeMap;
+import java.util.*;
 
 /**
  * Author : Camille RABIER
@@ -86,10 +83,9 @@ public class SpotDetector {
     private boolean spotByFindMaxima;
     private double prominence;
     private float maxima3D_minThreshold = 100;
-    private float maxima3D_rxy = 1.5f;
-    private float maxima3D_rz = 1.5f;
     private float maxima3D_noise = 10;
     private ArrayList<PointRoi> maxima3D_maximaList = null;
+    private MaximaFinder3DIJ liveMaximaFinder = null;
 
     //    --> threshold
     private boolean spotByThreshold;
@@ -129,6 +125,7 @@ public class SpotDetector {
      * @param nameExperiment   : name of image without channel specific information
      * @param resultsDirectory : directory to save results
      *                         //     * @param showImage
+     *
      */
     public SpotDetector(ImagePlus image, String spotName, String nameExperiment, String resultsDirectory, boolean showPreprocessedImage) {
         //IJ.log("SpotDetector constructor "+spotName);
@@ -228,12 +225,10 @@ public class SpotDetector {
         this.showMaximaImage = showMaximaImage;
     }
 
-    public void setSpotByFindMaxima3D(boolean showMaximaImage, float minThreshold, float rxy, float rz, float noise) {
+    public void setSpotByFindMaxima3D(boolean showMaximaImage, float minThreshold,  float noise) {
         this.spotByFindMaxima = true;
         this.showMaximaImage = showMaximaImage;
         this.maxima3D_minThreshold = minThreshold;
-        this.maxima3D_rxy = rxy;
-        this.maxima3D_rz = rz;
         this.maxima3D_noise = noise;
     }
 
@@ -363,7 +358,7 @@ public class SpotDetector {
      * live preview for find maxima approach
      * @param prominence
      */
-    public void livePreviewFindMaxima(double prominence, boolean show) {
+    public void livePreviewFindMaxima(double prominence, double minThreshold, boolean show){
         if (livePreview == null) {
             livePreview = preprocessing();
             autocontrast(livePreview);
@@ -373,16 +368,19 @@ public class SpotDetector {
         }
         this.prominence = prominence;
         this.maxima3D_noise = (float) prominence;
+        this.maxima3D_minThreshold = (float) minThreshold;
         livePreview.show();
         Roi old = livePreview.getRoi();
         livePreview.resetRoi();
         livePreview.setOverlay(null);
         if (show) {
             if (livePreview.getNSlices() > 1) {
-                findMaximaIP = livePreview.duplicate();
-                detector.renameImage(findMaximaIP, "maxima_live_preprocessed");
-                IJ.log("Live Maxima 3D source=" + findMaximaIP.getTitle() + " slices=" + findMaximaIP.getNSlices() + " noise=" + maxima3D_noise);
-                prepareFindMaxima3D();
+                if (liveMaximaFinder == null) {
+                    liveMaximaFinder = new MaximaFinder3DIJ(ImageHandler.wrap(livePreview), maxima3D_noise);
+                    liveMaximaFinder.setZRatio(getZRatio());
+                } else liveMaximaFinder.setProminence(maxima3D_noise);
+                liveMaximaFinder.setMinThreshold(maxima3D_minThreshold);
+                setMaxima3DList(liveMaximaFinder.getListPeaks());
                 int count = maxima3D_maximaList.size();
                 updateLivePreviewTitle("Spot-Maxima", count);
                 IJ.log("Maxima3D detected " + count + " spots");
@@ -578,6 +576,7 @@ public class SpotDetector {
             thresholdPreviewIP.close();
             thresholdPreviewIP = null;
         }
+        liveMaximaFinder = null;
     }
 
     public void showHideToggle(boolean show) {
@@ -1058,28 +1057,30 @@ public class SpotDetector {
         return points;
     }
     private void prepareFindMaxima3D() {
-        ImageHandler img = ImageHandler.wrap(this.findMaximaIP);
-        //IJ.log("Removing peaks below " + this.maxima3D_minThreshold);
-
-        ImageHandler thresholded = img.duplicate();
-        thresholded.thresholdCut(this.maxima3D_minThreshold, false, true);
-
-        MaximaFinder maximaFinder = new MaximaFinder(thresholded, this.maxima3D_noise);
-        maximaFinder.setRadii(this.maxima3D_rxy, this.maxima3D_rz);
-        maximaFinder.setVerbose(false);
-
-        ArrayList<Voxel3D> list = maximaFinder.getListPeaks();
+        MaximaFinder3DIJ maximaFinder = new MaximaFinder3DIJ(ImageHandler.wrap(this.findMaximaIP), this.maxima3D_noise);
+        maximaFinder.setMinThreshold(maxima3D_minThreshold);
+        maximaFinder.setZRatio(getZRatio());
+        setMaxima3DList(maximaFinder.getListPeaks());
+    }
+    private double getZRatio() {
+        if(measureCalibration == null || measureCalibration.getPixelLength() <= 0){
+            IJ.log("Maxima3D zRatio=1 (no calibration available)");
+            return 1;
+        }
+        double zRatio = measureCalibration.getPixelsZ()/measureCalibration.getPixelLength();
+        IJ.log("Maxima3D zRatio=" + IJ.d2s(zRatio,3) + " (" + measureCalibration + ")");
+        return zRatio;
+    }
+    private void setMaxima3DList(ArrayList<Voxel3D> list) {
         maxima3D_maximaList = new ArrayList<>();
-
         for (Voxel3D v : list) {
             PointRoi tmp = new PointRoi(v.getX(), v.getY());
-            int z= (int) v.getZ() ;
+            int z = (int) v.getZ();
             tmp.setPosition(z);
             tmp.setPosition(0, z, 0);
             tmp.setProperty("intensity", Double.toString(v.getValue()));
             maxima3D_maximaList.add(tmp);
         }
-
         IJ.log("Maxima3D detected " + maxima3D_maximaList.size() + " spots for " + image.getTitle());
     }
 
@@ -1169,7 +1170,7 @@ public class SpotDetector {
      * @param type              : image, cell, nucleus or cytoplasm
      */
     public void analysisPerRegion(int regionID, Object3DInt measureRoi3D, ResultsTable resultsTableFinal, String type, ResultsTable spotsMeasuresTable) {
-        measureRoi3D.setVoxelSizeXY(measureCalibration.getPixelArea());
+        measureRoi3D.setVoxelSizeXY(measureCalibration.getPixelLength());
         measureRoi3D.setVoxelSizeZ(measureCalibration.getPixelsZ());
         measureRoi3D.setUnit(measureCalibration.getUnit());
         String[] headingsMeasureIntensity = MeasureRois.getValidMeasurements3DIntensity(measurements);
@@ -1478,7 +1479,12 @@ public class SpotDetector {
         int spotID = 1;
         double sumIntensity = 0;
 
-
+        HashSet<VoxelInt> regionVoxels = new HashSet<>();
+        if(regionROI != null){
+            for(Object3DPlane plane : regionROI.getObject3DPlanes()){
+                regionVoxels.addAll(plane.getVoxels());
+            }
+        }
         //IJ.log("find maxima per region : nb spot" + maxima3D_maximaList.size() + " (" + regionID + ") " );
         for(PointRoi spot : maxima3D_maximaList){
 
@@ -1489,7 +1495,9 @@ public class SpotDetector {
             VoxelInt point3D = new VoxelInt((int)Math.round(x),(int)Math.round(y),z,(int)intensity);
 
 
-            if(regionROI != null && !containsSafe(regionROI,point3D)) continue;
+            //if(regionROI != null && !containsSafe(regionROI,point3D)) continue;
+            if(regionROI != null && !regionVoxels.contains(point3D)) continue;
+
             nucleusPoints.add(spot);
             numberSpot++;
             sumIntensity += intensity;
@@ -1576,7 +1584,7 @@ public class SpotDetector {
     }
 
     private void addAdditional3DSpotMeasures(Object3DInt spot,ImageHandler imageHandler,ResultsTable spotMeasuresTable){
-        spot.setVoxelSizeXY(measureCalibration.getPixelArea());
+        spot.setVoxelSizeXY(measureCalibration.getPixelLength());
         spot.setVoxelSizeZ(measureCalibration.getPixelsZ());
         spot.setUnit(measureCalibration.getUnit());
         MeasureObject measureObject = new MeasureObject(spot);

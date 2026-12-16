@@ -261,13 +261,25 @@ public class FieldOfView {
     }
 
     public double getPixelSize(int channel){
-        Length tmp=channelsImagePlus.get(channel-1).getOMEMetadata().getPixelsPhysicalSizeX(0);
+        Length tmp=channelsImagePlus.get(channel-1).getOMEMetadata().getPixelsPhysicalSizeX(serieNb);
         if(tmp!=null) return tmp.value().doubleValue();
         else return -1;
     }
 
+    public double getPixelDepth(int channel){
+        IMetadata md=channelsImagePlus.get(channel-1).getOMEMetadata();
+        Length z=md.getPixelsPhysicalSizeZ(serieNb);
+        if(z==null) return -1;
+        Length x=md.getPixelsPhysicalSizeX(serieNb);
+        if(x!=null){
+            Number converted=z.value(x.unit());
+            if(converted!=null) return converted.doubleValue();
+        }
+        return z.value().doubleValue();
+    }
+
     public String getCalibrationUnit(int channel){
-        Length tmp=channelsImagePlus.get(channel-1).getOMEMetadata().getPixelsPhysicalSizeX(0);
+        Length tmp=channelsImagePlus.get(channel-1).getOMEMetadata().getPixelsPhysicalSizeX(serieNb);
         if (tmp!=null) return tmp.unit().getSymbol();
         else return null;
     }
@@ -281,7 +293,7 @@ public class FieldOfView {
         System.out.println("FoV getChannelName : channel="+channel+"   original="+originalChannelNb.get(channel-1));
         String tmp=null;
         try{
-            tmp=channelsImagePlus.get(channel-1).getOMEMetadata().getChannelName(0,originalChannelNb.get(channel-1)-1);
+            tmp=channelsImagePlus.get(channel-1).getOMEMetadata().getChannelName(serieNb,originalChannelNb.get(channel-1)-1);
         }catch (Exception e){
             e.printStackTrace();
         }

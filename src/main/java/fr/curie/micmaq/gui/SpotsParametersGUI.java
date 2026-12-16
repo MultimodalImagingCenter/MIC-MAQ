@@ -66,8 +66,6 @@ public class SpotsParametersGUI {
     private JSpinner spotiflowMinDistSpinner1;
     private JSpinner spotiflowSubPixRadiusSpinner1;
     private JSpinner maxima3DMinThrSpinner;
-    private JSpinner maxima3DRadiusXYSpinner;
-    private JSpinner maxima3DRadiusZSpinner;
     private JPanel maxima3DPanel;
     //private JCheckBox savePreprocessedImageCheckBox;
     String[] spotiflowModelOptions3D = {"synth_3d", "smfish_3d", "own_model"};
@@ -151,6 +149,7 @@ public class SpotsParametersGUI {
                 //liveButton.getModel().setPressed(start);
                 if (start) {
                     spotDetectorLive = new SpotDetector(imageProvider.getImagePlus(imageProvider.getPreviewImage(), channel), proteinName);
+                    spotDetectorLive.setMeasureCalibration(imageProvider.checkCalibration().get(imageProvider.getPreviewImage()));
                     updateLiveMaxima();
                 } else {
                     if (spotDetectorLive != null) {
@@ -161,6 +160,12 @@ public class SpotsParametersGUI {
             }
         });
         prominenceSpinner.addChangeListener(new ChangeListener() {
+            @Override
+            public void stateChanged(ChangeEvent e) {
+                updateLiveMaxima();
+            }
+        });
+        maxima3DMinThrSpinner.addChangeListener(new ChangeListener() {
             @Override
             public void stateChanged(ChangeEvent e) {
                 updateLiveMaxima();
@@ -306,7 +311,7 @@ public class SpotsParametersGUI {
         if (useMacroCodeCheckBox.isSelected()) spotDetectorLive.setPreprocessingMacro(macroArea.getText());
         if (subtractBackgroundCheckBox.isSelected())
             spotDetectorLive.setRollingBallSize((double) sbgSpinner.getValue());
-        spotDetectorLive.livePreviewFindMaxima((double) prominenceSpinner.getValue(), showHideCheckBox.isSelected());
+        spotDetectorLive.livePreviewFindMaxima((double) prominenceSpinner.getValue(), (double) maxima3DMinThrSpinner.getValue(), showHideCheckBox.isSelected());
     }
 
 
@@ -432,7 +437,6 @@ public class SpotsParametersGUI {
             if (is3Dprocessing()) {
                 //IJ.log("3D processing, maxima detection will be done on each slice");
                 measureValue.setSpotFindMaxima3D((double) maxima3DMinThrSpinner.getValue(),
-                        (double) maxima3DRadiusXYSpinner.getValue(), (double) maxima3DRadiusZSpinner.getValue(),
                         (double) prominenceSpinner.getValue());
             } else {
                 measureValue.setSpotFindMaxima((Double) prominenceSpinner.getValue());
@@ -494,8 +498,6 @@ public class SpotsParametersGUI {
         setEnablingOfMaximaPanel(maximaEnable);
         prominenceSpinner.setValue(Prefs.get("MICMAQ.prominence_" + id, 500));
         maxima3DMinThrSpinner.setValue(Prefs.get("MICMAQ.maxima3DMinThreshold_" + id, 0));
-        maxima3DRadiusXYSpinner.setValue(Prefs.get("MICMAQ.maxima3DRadiusXY_" + id, 1.5));
-        maxima3DRadiusZSpinner.setValue(Prefs.get("MICMAQ.maxima3DRadiusZ_" + id, 1.5));
 
 //       Threshold
         boolean thresholdEnable = Prefs.get("MICMAQ.thresholdSelectedSpot_" + id, false);
@@ -540,8 +542,6 @@ public class SpotsParametersGUI {
                 result += "\nFind Spots by Local Maxima (3D):";
                 result += "\n\tProminence: " + prominenceSpinner.getValue();
                 result += "\n\tminThreshold: " + maxima3DMinThrSpinner.getValue();
-                result += "\n\tradiusXY: " + maxima3DRadiusXYSpinner.getValue();
-                result += "\n\tradiusZ: " + maxima3DRadiusZSpinner.getValue();
             } else {
                 result += "\nFind Spots by Local Maxima (2D):";
                 result += "\n\tProminence: " + prominenceSpinner.getValue();
@@ -718,8 +718,6 @@ public class SpotsParametersGUI {
         Prefs.set("MICMAQ.findMaximaSelectedSpot_" + id, findMaximaCheckBox.isSelected());
         Prefs.set("MICMAQ.prominence_" + id, (double) prominenceSpinner.getValue());
         Prefs.set("MICMAQ.maxima3DMinThreshold_" + id, (double) maxima3DMinThrSpinner.getValue());
-        Prefs.set("MICMAQ.maxima3DRadiusXY_" + id, (double) maxima3DRadiusXYSpinner.getValue());
-        Prefs.set("MICMAQ.maxima3DRadiusZ_" + id, (double) maxima3DRadiusZSpinner.getValue());
 
 //        Threshold
         Prefs.set("MICMAQ.thresholdSelectedSpot_" + id, thresholdCheckBox.isSelected());
@@ -883,20 +881,12 @@ public class SpotsParametersGUI {
         showHideCheckBox.setText("show/hide");
         maximaPanel.add(showHideCheckBox, new GridConstraints(0, 2, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE, GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW, GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
         maxima3DPanel = new JPanel();
-        maxima3DPanel.setLayout(new GridLayoutManager(3, 2, new Insets(0, 0, 0, 0), -1, -1));
+        maxima3DPanel.setLayout(new GridLayoutManager(1, 2, new Insets(0, 0, 0, 0), -1, -1));
         maximaPanel.add(maxima3DPanel, new GridConstraints(1, 0, 1, 3, GridConstraints.ANCHOR_CENTER, GridConstraints.FILL_BOTH, GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW, GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW, null, null, null, 0, false));
         final JLabel label3 = new JLabel();
         label3.setText("min Threshold");
         maxima3DPanel.add(label3, new GridConstraints(0, 0, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE, GridConstraints.SIZEPOLICY_FIXED, GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
-        final JLabel label4 = new JLabel();
-        label4.setText("radiusXY");
-        maxima3DPanel.add(label4, new GridConstraints(1, 0, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE, GridConstraints.SIZEPOLICY_FIXED, GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
-        final JLabel label5 = new JLabel();
-        label5.setText("radiusZ");
-        maxima3DPanel.add(label5, new GridConstraints(2, 0, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE, GridConstraints.SIZEPOLICY_FIXED, GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
         maxima3DPanel.add(maxima3DMinThrSpinner, new GridConstraints(0, 1, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_HORIZONTAL, GridConstraints.SIZEPOLICY_WANT_GROW, GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
-        maxima3DPanel.add(maxima3DRadiusXYSpinner, new GridConstraints(1, 1, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_HORIZONTAL, GridConstraints.SIZEPOLICY_WANT_GROW, GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
-        maxima3DPanel.add(maxima3DRadiusZSpinner, new GridConstraints(2, 1, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_HORIZONTAL, GridConstraints.SIZEPOLICY_WANT_GROW, GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
         thresholdPanel = new JPanel();
         thresholdPanel.setLayout(new GridLayoutManager(3, 4, new Insets(0, 0, 0, 0), -1, -1));
         spotDetectionPanel.add(thresholdPanel, new GridConstraints(1, 1, 1, 1, GridConstraints.ANCHOR_CENTER, GridConstraints.FILL_BOTH, GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW, GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW, null, null, null, 0, false));
@@ -929,9 +919,9 @@ public class SpotsParametersGUI {
         spotiflowPanel.setEnabled(false);
         spotDetectionPanel.add(spotiflowPanel, new GridConstraints(1, 2, 1, 1, GridConstraints.ANCHOR_CENTER, GridConstraints.FILL_BOTH, GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW, GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW, null, null, null, 0, false));
         spotiflowPanel.setBorder(BorderFactory.createTitledBorder(null, "Spotiflow method", TitledBorder.DEFAULT_JUSTIFICATION, TitledBorder.DEFAULT_POSITION, null, null));
-        final JLabel label6 = new JLabel();
-        label6.setText("model");
-        spotiflowPanel.add(label6, new GridConstraints(0, 0, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE, GridConstraints.SIZEPOLICY_FIXED, GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
+        final JLabel label4 = new JLabel();
+        label4.setText("model");
+        spotiflowPanel.add(label4, new GridConstraints(0, 0, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE, GridConstraints.SIZEPOLICY_FIXED, GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
         spotiflowModelComboBox = new JComboBox();
         final DefaultComboBoxModel defaultComboBoxModel2 = new DefaultComboBoxModel();
         defaultComboBoxModel2.addElement("general");
@@ -943,14 +933,14 @@ public class SpotsParametersGUI {
         defaultComboBoxModel2.addElement("own_model");
         spotiflowModelComboBox.setModel(defaultComboBoxModel2);
         spotiflowPanel.add(spotiflowModelComboBox, new GridConstraints(0, 1, 1, 2, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_HORIZONTAL, GridConstraints.SIZEPOLICY_CAN_GROW, GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
-        final JLabel label7 = new JLabel();
-        label7.setText("path to own model");
-        spotiflowPanel.add(label7, new GridConstraints(1, 0, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE, GridConstraints.SIZEPOLICY_FIXED, GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
+        final JLabel label5 = new JLabel();
+        label5.setText("path to own model");
+        spotiflowPanel.add(label5, new GridConstraints(1, 0, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE, GridConstraints.SIZEPOLICY_FIXED, GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
         spotiflowPathTextField = new JTextField();
         spotiflowPanel.add(spotiflowPathTextField, new GridConstraints(1, 1, 1, 2, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_HORIZONTAL, GridConstraints.SIZEPOLICY_WANT_GROW, GridConstraints.SIZEPOLICY_FIXED, null, new Dimension(150, -1), null, 0, false));
-        final JLabel label8 = new JLabel();
-        label8.setText("probability threshold");
-        spotiflowPanel.add(label8, new GridConstraints(2, 0, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE, GridConstraints.SIZEPOLICY_FIXED, GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
+        final JLabel label6 = new JLabel();
+        label6.setText("probability threshold");
+        spotiflowPanel.add(label6, new GridConstraints(2, 0, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE, GridConstraints.SIZEPOLICY_FIXED, GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
         spotiflowPanel.add(spotiflowThresholdSpinner1, new GridConstraints(2, 1, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_HORIZONTAL, GridConstraints.SIZEPOLICY_WANT_GROW, GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
         showHideCheckBox1 = new JCheckBox();
         showHideCheckBox1.setSelected(true);
@@ -959,17 +949,17 @@ public class SpotsParametersGUI {
         liveSpotiflowButton = new JToggleButton();
         liveSpotiflowButton.setText("live testing");
         spotiflowPanel.add(liveSpotiflowButton, new GridConstraints(3, 2, 3, 1, GridConstraints.ANCHOR_CENTER, GridConstraints.FILL_BOTH, GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW, GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
-        final JLabel label9 = new JLabel();
-        label9.setText("scale factor");
-        spotiflowPanel.add(label9, new GridConstraints(3, 0, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE, GridConstraints.SIZEPOLICY_FIXED, GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
+        final JLabel label7 = new JLabel();
+        label7.setText("scale factor");
+        spotiflowPanel.add(label7, new GridConstraints(3, 0, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE, GridConstraints.SIZEPOLICY_FIXED, GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
         spotiflowPanel.add(spotiflowScaleSpinner, new GridConstraints(3, 1, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_HORIZONTAL, GridConstraints.SIZEPOLICY_WANT_GROW, GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
-        final JLabel label10 = new JLabel();
-        label10.setText("min dist");
-        spotiflowPanel.add(label10, new GridConstraints(4, 0, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE, GridConstraints.SIZEPOLICY_FIXED, GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
+        final JLabel label8 = new JLabel();
+        label8.setText("min dist");
+        spotiflowPanel.add(label8, new GridConstraints(4, 0, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE, GridConstraints.SIZEPOLICY_FIXED, GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
         spotiflowPanel.add(spotiflowMinDistSpinner1, new GridConstraints(4, 1, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_HORIZONTAL, GridConstraints.SIZEPOLICY_WANT_GROW, GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
-        final JLabel label11 = new JLabel();
-        label11.setText("subPixel radius");
-        spotiflowPanel.add(label11, new GridConstraints(5, 0, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE, GridConstraints.SIZEPOLICY_FIXED, GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
+        final JLabel label9 = new JLabel();
+        label9.setText("subPixel radius");
+        spotiflowPanel.add(label9, new GridConstraints(5, 0, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE, GridConstraints.SIZEPOLICY_FIXED, GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
         spotiflowPanel.add(spotiflowSubPixRadiusSpinner1, new GridConstraints(5, 1, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_HORIZONTAL, GridConstraints.SIZEPOLICY_WANT_GROW, GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
     }
 
@@ -977,8 +967,6 @@ public class SpotsParametersGUI {
         // TODO: place custom component creation code here
         prominenceSpinner = new JSpinner(new SpinnerNumberModel(100.0, 0.0, Integer.MAX_VALUE, 1));
         maxima3DMinThrSpinner = new JSpinner(new SpinnerNumberModel(0.0, Integer.MIN_VALUE, Integer.MAX_VALUE, 1));
-        maxima3DRadiusXYSpinner = new JSpinner(new SpinnerNumberModel(1.5, 0.0, Integer.MAX_VALUE, 1));
-        maxima3DRadiusZSpinner = new JSpinner(new SpinnerNumberModel(1.5, 0.0, Integer.MAX_VALUE, 1));
 
         sbgSpinner = new JSpinner(new SpinnerNumberModel(100.0, 0.0, Integer.MAX_VALUE, 1));
         String[] tmp = AutoThresholder.getMethods();

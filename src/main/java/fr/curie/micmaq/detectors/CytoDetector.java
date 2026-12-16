@@ -18,11 +18,8 @@ import mcib3d.image3d.ImageHandler;
 
 import java.awt.*;
 import java.io.File;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.HashMap;
+import java.util.*;
 import java.util.List;
-import java.util.Map;
 
 /**
  * Author : Camille RABIER
@@ -305,13 +302,12 @@ public class CytoDetector {
                 Rectangle nucleiBounding = nucleusROI.getBounds();
 //                Verify overlap
                 if (roisBoundingBoxOverlap(cellBounding,nucleiBounding)) {
-                    double commonPoints = 0;
-                    for (Point cellPoint : cellROI.getContainedPoints()) {
-                        if (nucleusROI.contains(cellPoint.x, cellPoint.y)) {
-                            commonPoints++;
-                        }
+                    Point[] nucleusPoints = nucleusROI.getContainedPoints();
+                    int commonPoints = 0;
+                    for(Point nucleusPoint : nucleusPoints){
+                        if(cellROI.contains(nucleusPoint.x, nucleusPoint.y)) commonPoints++;
                     }
-                    if (commonPoints>minNucleiCellOverlap*nucleusROI.getContainedPoints().length){
+                    if(commonPoints > minNucleiCellOverlap*nucleusPoints.length){
 //                            If multiple nuclei in cell, consider it is a cell in division. The nuclei are thus combined to be considered as only one
 //                            To combine them : first we convert them to shape ROI, then use the function "or" and "tryToSimplify" of ShapeROI
                         numberOfNucleiPerCell[cellID]++;
@@ -481,9 +477,9 @@ public class CytoDetector {
 //                Verify overlap
                 if (roisBoundingBoxOverlap(cellBounding,nucleiBounding)) {
                     //IJ.log("overlap detected");
-                    Object3DComputation comp1=new Object3DComputation(cellROI);
-                    Object3DComputation comp2=new Object3DComputation(comp1.getObject3DCopy());
-                    Object3DInt intersection = comp2.getIntersection(nucleusROI);
+                    Object3DComputation comp=new Object3DComputation(cellROI);
+                    //Object3DComputation comp2=new Object3DComputation(comp1.getObject3DCopy());
+                    Object3DInt intersection = comp.getIntersection(nucleusROI);
                     double commonPoints = nbVoxelsInRoi3D( intersection);
                     //IJ.log("common points : "+commonPoints);
 
@@ -590,6 +586,22 @@ public class CytoDetector {
         }
     }
     public static Object3DInt computeCytoplasmROI3D(Object3DInt cellROI, Object3DInt nucleusROI){
+        Object3DInt cytoplasm = new Object3DInt();
+        HashSet<VoxelInt> nucleusVoxels = new HashSet<>();
+        for(Object3DPlane plane : nucleusROI.getObject3DPlanes()){
+            nucleusVoxels.addAll(plane.getVoxels());
+        }
+        for(Object3DPlane plane : cellROI.getObject3DPlanes()){
+            for(VoxelInt voxel : plane.getVoxels()){
+                if(!nucleusVoxels.contains(voxel)) cytoplasm.addVoxel(voxel);
+            }
+        }
+        cytoplasm.setVoxelSizeXY(cellROI.getVoxelSizeXY());
+        cytoplasm.setVoxelSizeZ(cellROI.getVoxelSizeZ());
+        return cytoplasm;
+    }
+
+    public static Object3DInt computeCytoplasmROI3Dold(Object3DInt cellROI, Object3DInt nucleusROI){
         if(false){
             //optim 1
             BoundingBox box = cellROI.getBoundingBox();

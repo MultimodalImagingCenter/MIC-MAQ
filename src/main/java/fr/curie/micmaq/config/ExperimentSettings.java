@@ -249,6 +249,7 @@ public class ExperimentSettings {
                     //System.out.println(tmpchan.getTitle());
                     //System.out.println(measureValue.getMeasure());
                     SpotDetector tmp=new SpotDetector(tmpchan, measureValue.getName(), imgs.getFieldname(), resultsDir, preview);
+                    tmp.setMeasureCalibration(calibration);
                     //        Projection ?
                     if (measureValue.isZproject()) {
                         //IJ.log("exp settings getSpotDetector: zproject");
@@ -267,7 +268,7 @@ public class ExperimentSettings {
 
                     if(measureValue.isSpotFindMaxima()) {
                         if(tmpchan.getNSlices()>1&&!measureValue.isZproject()){
-                            tmp.setSpotByFindMaxima3D(preview, measureValue.getMaxima3D_minThreshold(), measureValue.getMaxima3D_rxy(), measureValue.getMaxima3D_rz(), (float)measureValue.getMaximaProminence());
+                            tmp.setSpotByFindMaxima3D(preview, measureValue.getMaxima3D_minThreshold(),  (float)measureValue.getMaximaProminence());
                         }else {
                             tmp.setSpotByFindMaxima(measureValue.getMaximaProminence(), preview);
                         }

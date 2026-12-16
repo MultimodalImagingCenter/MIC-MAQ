@@ -227,8 +227,7 @@ public class MeasureCalibration {
 
     @Override
     public String toString() {
-        /*convert micro in greek letter */
         String unitMod = unit.startsWith("um")?"\u03BCm":unit;
-        return name+"(x"+ d2s(pixelLength,3) +" "+ unitMod+")";
+        return name+"(x"+ d2s(pixelLength,3) +" z"+ d2s(pixelsZ,3) +" "+ unitMod+")";
     }
 }

@@ -924,13 +924,13 @@ public class SegmentationParametersGUI {
 
     private String createCellposeFlags() {
         String flags = "";
-        if ((int) cellposeMinSizeSpinner.getValue() != 0) {
+        if (expertModeCheckBox.isSelected() && (int) cellposeMinSizeSpinner.getValue() != 0) {
             flags += ", --min_size, " + (int) cellposeMinSizeSpinner.getValue();
         }
-        if ((int) cellposeNiterSpinner.getValue() != 0) {
+        if (expertModeCheckBox.isSelected() && (int) cellposeNiterSpinner.getValue() != 0) {
             flags += ", --niter, " + (int) cellposeNiterSpinner.getValue();
         }
-        if ((int) cellposeBatchSizeSpinner.getValue() != 8) {
+        if (expertModeCheckBox.isSelected() && (int) cellposeBatchSizeSpinner.getValue() != 8) {
             flags += ", --batch_size, " + (int) cellposeBatchSizeSpinner.getValue();
         }
         if (is3Dprocessing) {
